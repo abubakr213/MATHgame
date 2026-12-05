@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Panel</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:#0b0919;color:#fff;padding:16px;max-width:900px;margin:0 auto}
+h1,h2{margin:14px 0 8px}
+.card{background:#17142b;border:1px solid #ffffff18;border-radius:14px;padding:16px;margin:12px 0}
+input,select,button{padding:11px;border-radius:9px;border:1px solid #514477;background:#100e20;color:#fff;font-size:16px;margin:4px 4px 4px 0;max-width:100%}
+button{background:#7545d8;border:0;cursor:pointer;font-weight:bold}
+button.red{background:#b3364f}
+a{color:#b69aff}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px;border-bottom:1px solid #ffffff18;text-align:left;word-break:break-all}
+.wrap{overflow-x:auto}
+.msg{color:#ffd66b;margin:6px 0;min-height:20px}
+.log{max-height:240px;overflow:auto;font-size:13px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const K = {staff:'mg_staff', lim:'mg_limits', log:'mg_log', msg:'mg_msgs',
+           users:'math_games_users', shop:'math_games_shop_items', promo:'math_games_promocodes'};
+const ld = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const sv = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const role = new URLSearchParams(location.search).get('role') === 'st' ? 'st' : 'admin';
+const staff = () => ld(K.staff, {st: null, admins: []});
+const lim = () => ({gold: 1000, xp: 1000, items: 3, promos: 3, ...ld(K.lim, {})});
+const DAY = 864e5;
+const app = document.getElementById('app');
+let me = null;
+try { me = JSON.parse(sessionStorage.getItem('mg_staff_session')); } catch {}
+if (me && me.role !== role) me = null;
+
+function addLog(who, text) {
+  const l = ld(K.log, []);
+  l.push({t: Date.now(), who, text});
+  sv(K.log, l.slice(-200));
+}
+function el(tag, text, attrs = {}, kids = []) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  Object.assign(e, attrs);
+  kids.forEach(k => e.append(k));
+  return e;
+}
+function table(heads, rows) {
+  const t = el('table', null, {}, [el('tr', null, {}, heads.map(h => el('th', h)))]);
+  rows.forEach(r => t.append(el('tr', null, {}, r.map(c => el('td', null, {}, [c instanceof Node ? c : document.createTextNode(String(c))])))));
+  return el('div', null, {className: 'wrap'}, [t]);
+}
+// Parol qoidasi: oxirgi 2 belgi: raqam +2, harf -2 (202020u -> 202022s)
+function derive(p) {
+  const a = p.split('');
+  for (let i = Math.max(0, a.length - 2); i < a.length; i++) {
+    const c = a[i];
+    a[i] = /\d/.test(c) ? String((+c + 2) % 10) : /[a-z]/i.test(c) ? String.fromCharCode(c.charCodeAt(0) - 2) : c;
+  }
+  return a.join('');
+}
+
+function loginView() {
+  app.replaceChildren();
+  const first = role === 'st' && !staff().st;
+  const l = el('input', null, {placeholder: 'Login'});
+  const p = el('input', null, {placeholder: 'Parol', type: 'password'});
+  const m = el('p', '', {className: 'msg'});
+  const b = el('button', first ? 'ST admin yaratish' : 'Kirish', {onclick() {
+    const lg = l.value.trim(), pw = p.value, s = staff();
+    if (!lg || !pw) return m.textContent = 'Login va parolni kiriting';
+    if (role === 'st') {
+      if (!s.st) {
+        if (pw.length < 8) return m.textContent = 'Parol kamida 8 belgi bo‘lsin';
+        s.st = {login: lg, password: pw}; sv(K.staff, s); addLog(lg, 'ST admin yaratildi');
+      } else if (s.st.login !== lg || s.st.password !== pw) return m.textContent = 'Login yoki parol noto‘g‘ri';
+    } else {
+      const a = s.admins.find(x => x.login === lg && x.password === pw);
+      if (!a) return m.textContent = 'Login yoki parol noto‘g‘ri';
+      if (a.banUntil > Date.now()) return m.textContent = 'Siz ' + new Date(a.banUntil).toLocaleDateString() + ' gacha banlangansiz';
+    }
+    me = {role, login: lg};
+    sessionStorage.setItem('mg_staff_session', JSON.stringify(me));
+    addLog(lg, 'Panelga kirdi');
+    if (role === 'st') { location.href = 'st-admin.html'; return; }
+    panel();
+  }});
+  app.append(
+    el('h1', role === 'st' ? '👑 ST admin panel' : '🔨 Admin panel'),
+    el('div', null, {className: 'card'}, [
+      first ? el('p', 'Birinchi kirish: shu login va parol ST admin bo‘ladi.') : document.createTextNode(''),
+      l, p, b, m]),
+    el('a', '← Kirish sahifasi', {href: 'login.html'}));
+}
+
+function panel() {
+  app.replaceChildren();
+  const isST = me.role === 'st';
+  const meAdmin = () => staff().admins.find(x => x.login === me.login);
+  if (!isST) {
+    const a = meAdmin();
+    if (!a || a.banUntil > Date.now()) { sessionStorage.removeItem('mg_staff_session'); return loginView(); }
+  }
+  const msg = el('p', '', {className: 'msg'});
+  const say = t => msg.textContent = t;
+  const users = () => ld(K.users, []);
+
+  function violate(why) {
+    const s = staff(), a = s.admins.find(x => x.login === me.login);
+    a.strikes = (a.strikes || 0) + 1;
+    let t = 'Limitdan oshdi: ' + why + '. Ogohlantirish ' + a.strikes + '/2';
+    if (a.strikes >= 2) { a.banUntil = Date.now() + 30 * DAY; t += '. 30 kunga banlandingiz'; }
+    sv(K.staff, s);
+    addLog(me.login, 'QOIDA BUZILDI: ' + why + (a.strikes >= 2 ? ' → BAN 30 kun' : ''));
+    say(t);
+    if (a.strikes >= 2) setTimeout(() => { sessionStorage.removeItem('mg_staff_session'); loginView(); }, 1500);
+  }
+  function use(key, n) {
+    if (isST) return true;
+    const s = staff(), a = s.admins.find(x => x.login === me.login);
+    a.used = a.used || {};
+    const next = (a.used[key] || 0) + n;
+    if (next > lim()[key]) { violate(key + ' limiti ' + lim()[key]); return false; }
+    a.used[key] = next; sv(K.staff, s);
+    return true;
+  }
+
+  app.append(
+    el('h1', isST ? '👑 ST admin' : '🔨 Admin: ' + me.login),
+    el('button', 'Chiqish', {className: 'red', onclick() { sessionStorage.removeItem('mg_staff_session'); loginView(); }}),
+    msg);
+
+  // Messenger
+  const ST_LOGIN = staff().st ? staff().st.login : null;
+  const peers = () => [...(ST_LOGIN ? [ST_LOGIN] : []), ...staff().admins.map(a => a.login)].filter(x => x !== me.login);
+  const toSel = el('select'), mt = el('input', null, {placeholder: 'Xabar yozing'});
+  const chat = el('div', null, {className: 'log'});
+  const drawChat = () => {
+    const keep = toSel.value;
+    toSel.replaceChildren(...peers().map(p => el('option', p === ST_LOGIN ? '👑 ' + p : p, {value: p})));
+    if (keep) toSel.value = keep;
+    chat.replaceChildren(...ld(K.msg, []).filter(x => x.to === me.login || x.from === me.login).slice(-50).reverse()
+      .map(x => el('div', new Date(x.t).toLocaleString() + ' — ' + (x.from === me.login ? 'Siz → ' + x.to : x.from + ' → siz') + ': ' + x.text)));
+  };
+  app.append(el('div', null, {className: 'card'}, [el('h2', '✉️ Messenger'), toSel, mt,
+    el('button', 'Yuborish', {onclick() {
+      if (!mt.value.trim() || !toSel.value) return;
+      const m = ld(K.msg, []); m.push({to: toSel.value, from: me.login, t: Date.now(), text: mt.value.trim()}); sv(K.msg, m);
+      addLog(me.login, 'Xabar → ' + toSel.value); mt.value = ''; drawChat();
+    }}), chat]));
+
+  // Adminlar reytingi (faqat adminlar va ST ko'radi)
+  const rank = el('div', null, {className: 'card'});
+  const drawRank = () => {
+    const cnt = {}; ld(K.log, []).forEach(x => cnt[x.who] = (cnt[x.who] || 0) + 1);
+    const s = staff();
+    const rows = [...(s.st ? [[s.st.login, '👑 ST']] : []), ...s.admins.map(a => [a.login, '🔨 Admin'])]
+      .map(([l, r]) => [l, r, cnt[l] || 0]).sort((a, b) => b[2] - a[2]).map((r, k) => [k + 1, ...r]);
+    rank.replaceChildren(el('h2', '🏅 Adminlar reytingi'), table(['#', 'Login', 'Rol', 'Harakatlar'], rows));
+  };
+  app.append(rank);
+  drawChat(); drawRank();
+  setInterval(() => { drawChat(); drawRank(); }, 2000);
+
+  // 1) O'yinchiga gold / XP / XD
+  const sel = el('select', null, {}, users().map(u => el('option', u.username, {value: u.username})));
+  const kind = el('select', null, {}, [['gold', 'Oltin tanga'], ['xp', 'XP'], ['xd', 'XD (1 XD = 100 XP)']].map(([v, t]) => el('option', t, {value: v})));
+  const amt = el('input', null, {type: 'number', placeholder: 'Miqdor (minus = ayirish)'});
+  app.append(el('div', null, {className: 'card'}, [el('h2', 'O‘yinchiga berish / ayirish'), sel, kind, amt,
+    el('button', 'Qo‘llash', {onclick() {
+      const n = Number(amt.value);
+      if (!n || !sel.value) return say('Miqdorni kiriting');
+      const k = kind.value, xpN = k === 'xd' ? n * 100 : n;
+      if (!use(k === 'gold' ? 'gold' : 'xp', Math.abs(xpN))) return;
+      const us = users(), r = us.find(u => u.username === sel.value);
+      if (k === 'gold') r.gold = Math.max(0, (r.gold || 0) + n); else r.xp = Math.max(0, (r.xp || 0) + xpN);
+      sv(K.users, us);
+      const dk = 'math_games_player_data:' + r.username.toLowerCase(), pd = ld(dk, null);
+      if (pd) { if (k === 'gold') pd.gold = r.gold; else pd.xp = r.xp; sv(dk, pd); }
+      addLog(me.login, r.username + ': ' + k + ' ' + (n > 0 ? '+' : '') + n);
+      say('Bajarildi: ' + r.username + ' ' + k + ' ' + n);
+    }})]));
+
+  // 2) Do'konga narsa
+  const sn = el('input', null, {placeholder: 'Nomi'}), si = el('input', null, {placeholder: 'Belgi (emoji)', value: '🎁'}),
+        sp = el('input', null, {type: 'number', placeholder: 'Narxi (tanga)'}), sd = el('input', null, {placeholder: 'Nima uchun ishlatiladi'});
+  app.append(el('div', null, {className: 'card'}, [el('h2', 'Do‘konga narsa qo‘shish'), sn, si, sp, sd,
+    el('button', 'Qo‘shish', {onclick() {
+      if (!sn.value.trim() || !(Number(sp.value) >= 0) || sp.value === '') return say('Nom va narxni kiriting');
+      if (!use('items', 1)) return;
+      const shop = ld(K.shop, []);
+      shop.push({id: 'a' + Date.now(), name: sn.value.trim(), icon: si.value || '🎁', price: Number(sp.value), description: sd.value.trim()});
+      sv(K.shop, shop); addLog(me.login, 'Do‘konga qo‘shdi: ' + sn.value.trim());
+      say('Do‘konga qo‘shildi'); sn.value = sp.value = sd.value = '';
+    }})]));
+
+  // 3) Promokod
+  const pc = el('input', null, {placeholder: 'Kod (masalan WIN100)'});
+  const pk = el('select', null, {}, [['gold', 'Oltin tanga beradi'], ['boost', 'Ko‘paytirgich (3X tanga)']].map(([v, t]) => el('option', t, {value: v})));
+  const pv = el('input', null, {type: 'number', placeholder: 'Tanga soni yoki ko‘paytirgich (3)'});
+  const pm = el('input', null, {type: 'number', placeholder: 'Necha daqiqa (ko‘paytirgich uchun)'});
+  app.append(el('div', null, {className: 'card'}, [el('h2', 'Promokod yaratish'), pc, pk, pv, pm,
+    el('button', 'Yaratish', {onclick() {
+      const code = pc.value.trim().toUpperCase(), v = Number(pv.value);
+      if (!code || !(v > 0)) return say('Kod va qiymatni kiriting');
+      if (!use('promos', 1)) return;
+      const list = ld(K.promo, []);
+      list.push(pk.value === 'gold' ? {code, reward: v, active: true}
+        : {code, boostMult: v, boostMinutes: Number(pm.value) || 10, active: true});
+      sv(K.promo, list); addLog(me.login, 'Promokod: ' + code);
+      say('Promokod yaratildi: ' + code);
+    }})]));
+
+  if (!isST) return;
+
+  // ===== ST ADMIN =====
+  // Admin yaratish
+  const ps = el('select', null, {}, users().map(u => el('option', u.username, {value: u.username})));
+  app.append(el('div', null, {className: 'card'}, [el('h2', 'Admin qilish'), ps,
+    el('button', 'Admin qilish', {onclick() {
+      const u = users().find(x => x.username === ps.value), s = staff();
+      if (!u) return say('O‘yinchi tanlang');
+      if (s.admins.some(a => a.login === u.username)) return say('Bu o‘yinchi allaqachon admin');
+      const pw = derive(u.password || '');
+      s.admins.push({login: u.username, password: pw, strikes: 0, used: {}});
+      sv(K.staff, s);
+      const text = 'ST admin: ваш аккаунт получил доступ к админ-панели. Логин: ' + u.username + ', пароль: ' + pw +
+        '. Не нарушайте правила: если вы без разрешения выдадите XP, XD, золото или добавите товары в магазин, ваш аккаунт и доступ админа будут заблокированы на 1 месяц или 1 год.';
+      const m = ld(K.msg, []); m.push({to: u.username, from: me.login, t: Date.now(), text}); sv(K.msg, m);
+      addLog(me.login, 'Admin yaratdi: ' + u.username);
+      say(text); renderAdmins();
+    }})]));
+
+  // Adminlar ro'yxati
+  const adminsBox = el('div', null, {className: 'card'});
+  const aq = el('input', null, {placeholder: '🔍 Admin qidirish', oninput: () => renderAdmins()});
+  const adminsList = el('div');
+  adminsBox.append(el('h2', 'Adminlar'), aq, adminsList);
+  function renderAdmins() {
+    const s = staff();
+    adminsList.replaceChildren(table(['Login', 'Parol', 'Ishlatgan', 'Ogoh.', 'Holat', 'Amal'],
+      s.admins.filter(a => a.login.toLowerCase().includes(aq.value.trim().toLowerCase())).map(a => [a.login, a.password, JSON.stringify(a.used || {}), a.strikes || 0,
+        a.banUntil > Date.now() ? 'BAN: ' + new Date(a.banUntil).toLocaleDateString() : 'faol',
+        el('div', null, {}, [
+          el('button', '1 oy', {className: 'red', onclick() { ban(a.login, 30); }}),
+          el('button', '1 yil', {className: 'red', onclick() { ban(a.login, 365); }}),
+          el('button', 'Ochish', {onclick() { ban(a.login, 0); }}),
+          el('button', 'O‘chirish', {className: 'red', onclick() {
+            const s2 = staff(); s2.admins = s2.admins.filter(x => x.login !== a.login); sv(K.staff, s2);
+            addLog(me.login, 'Admin o‘chirildi: ' + a.login); renderAdmins(); }})])])));
+  }
+  function ban(login, days) {
+    const s = staff(), a = s.admins.find(x => x.login === login);
+    a.banUntil = days ? Date.now() + days * DAY : 0; if (!days) a.strikes = 0;
+    sv(K.staff, s); addLog(me.login, (days ? 'BAN ' + days + ' kun: ' : 'Ban olindi: ') + login); renderAdmins();
+  }
+  app.append(adminsBox); renderAdmins();
+
+  // Limitlar
+  const L = lim(), li = {};
+  const limCard = el('div', null, {className: 'card'}, [el('h2', 'Adminlar limiti')]);
+  [['gold', 'Oltin (jami)'], ['xp', 'XP (jami)'], ['items', 'Do‘kon narsalari soni'], ['promos', 'Promokodlar soni']].forEach(([k, t]) => {
+    li[k] = el('input', null, {type: 'number', value: L[k]}); limCard.append(el('label', t + ': '), li[k], el('br'));
+  });
+  limCard.append(el('button', 'Saqlash', {onclick() {
+    const o = {}; Object.keys(li).forEach(k => o[k] = Number(li[k].value) || 0);
+    sv(K.lim, o); addLog(me.login, 'Limitlar o‘zgartirildi'); say('Limitlar saqlandi');
+  }}));
+  app.append(limCard);
+
+  // Do'kon narxlari (ST)
+  const itemsBox = el('div', null, {className: 'card'});
+  function renderItems() {
+    const over = ld('mg_shop_over', {}), shop = ld(K.shop, []);
+    const defs = [['freeze', 'Muzlatkich', 150], ['avatar', 'Yangi avatar', 250], ['task', 'Topshiriqlar to‘plami', 50]];
+    const rows = [...defs.map(([id, n, p]) => ({id, n, p: over[id]?.price ?? p, def: true})),
+                  ...shop.map(i => ({id: i.id, n: i.name, p: i.price, def: false}))].map(r => {
+      const inp = el('input', null, {type: 'number', value: r.p});
+      return [r.n, inp, el('div', null, {}, [
+        el('button', 'Narxni saqlash', {onclick() {
+          const v = Number(inp.value); if (!(v >= 0)) return say('Narx noto‘g‘ri');
+          if (r.def) { const o = ld('mg_shop_over', {}); o[r.id] = {price: v}; sv('mg_shop_over', o); }
+          else { const sh = ld(K.shop, []); sh.find(x => x.id === r.id).price = v; sv(K.shop, sh); }
+          addLog(me.login, 'Narx: ' + r.n + ' = ' + v); say('Narx saqlandi');
+        }}),
+        r.def ? document.createTextNode('') : el('button', 'O‘chirish', {className: 'red', onclick() {
+          sv(K.shop, ld(K.shop, []).filter(x => x.id !== r.id)); addLog(me.login, 'Do‘kondan o‘chirildi: ' + r.n); renderItems(); }})])];
+    });
+    itemsBox.replaceChildren(el('h2', 'Do‘kon narxlari'), table(['Nomi', 'Narx', 'Amal'], rows));
+  }
+  app.append(itemsBox); renderItems();
+
+  // Hamma akkauntlar
+  app.append(el('div', null, {className: 'card'}, [el('h2', 'Hamma akkauntlar'),
+    table(['Login', 'Parol', 'Tanga', 'XP', 'Ochilgan'], users().map(u =>
+      [u.username, u.password, u.gold ?? 0, u.xp ?? 0, u.created ? new Date(u.created).toLocaleDateString() : '—']))]));
+
+  // Harakatlar jurnali (har 1 soniyada yangilanadi)
+  const logBox = el('div', null, {className: 'log'});
+  app.append(el('div', null, {className: 'card'}, [el('h2', 'Harakatlar (jonli)'), logBox]));
+  const drawLog = () => logBox.replaceChildren(...ld(K.log, []).slice(-60).reverse()
+    .map(x => el('div', new Date(x.t).toLocaleTimeString() + ' — ' + x.who + ': ' + x.text)));
+  drawLog(); setInterval(drawLog, 1000);
+}
+
+if (me && role === 'st') location.replace('st-admin.html'); else me ? panel() : loginView();
+</script>
+</body>
+</html>

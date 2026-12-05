@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ST Admin — OWNER</title>
+  <link rel="stylesheet" href="st-admin.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 100 65" aria-label="Crown">
+            <path d="M12 45 L5 12 L28 29 L50 4 L72 29 L95 12 L88 45 Z"/>
+            <path d="M15 52 H85 V60 H15 Z"/>
+          </svg>
+          <strong>ST</strong>
+        </div>
+        <div>
+          <h2>ST ADMIN</h2>
+          <span>OWNER CONTROL</span>
+        </div>
+      </div>
+
+      <div class="owner-label">OWNER ACCOUNT</div>
+      <nav class="nav">
+        <button class="nav-link active" data-page="dashboard">▦ <span>Dashboard</span></button>
+        <button class="nav-link" data-page="admins">♙ <span>Adminlar</span></button>
+        <button class="nav-link" data-page="users">♧ <span>Foydalanuvchilar</span></button>
+        <button class="nav-link" data-page="shop">▣ <span>Magazin</span></button>
+        <button class="nav-link" data-page="avatars">◉ <span>Avatarlar</span></button>
+        <button class="nav-link" data-page="categories">▤ <span>Kategoriyalar</span></button>
+        <button class="nav-link" data-page="purchases">▱ <span>Xaridlar</span></button>
+        <button class="nav-link" data-page="promos">％ <span>Promo kodlar</span></button>
+        <button class="nav-link" data-page="limits">⌁ <span>Limitlar</span></button>
+        <button class="nav-link" data-page="custom">＋ <span>Qo‘shimcha bo‘limlar</span></button>
+        <button class="nav-link" data-page="statistics">▥ <span>Statistika</span></button>
+        <button class="nav-link" data-page="activity">◷ <span>Faoliyat tarixi</span></button>
+        <button class="nav-link" data-page="settings">⚙ <span>Sozlamalar</span></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <a class="side-current" href="st-admin.html">
+          <span class="mini-crown">♛</span>
+          <span><b>ST ADMIN PANEL</b><small>OWNER</small></span>
+        </a>
+        <a class="side-admin" href="admin.html?role=admin">▣ ADMIN PANEL</a>
+        <a class="side-admin" href="index.html">← SAYTGA QAYTISH</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <p>ST Admin boshqaruv markazi</p>
+        </div>
+        <div class="owner-chip"><span></span> OWNER</div>
+      </header>
+
+      <section class="page active" id="page-dashboard">
+        <div class="welcome">
+          <div><span class="eyebrow">ST CONTROL CENTER</span><h2>Xush kelibsiz, OWNER!</h2><p>Bu yerdan barcha tizimni boshqarishingiz mumkin.</p></div>
+          <div class="welcome-crown">♛</div>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><span>Foydalanuvchilar</span><b id="dashUsers">0</b><small>Jami foydalanuvchi</small></article>
+          <article class="stat-card"><span>Adminlar</span><b id="dashAdmins">0</b><small>Boshqaruvchilar</small></article>
+          <article class="stat-card"><span>Mahsulotlar</span><b id="dashProducts">0</b><small>Magazinda</small></article>
+          <article class="stat-card"><span>Xaridlar</span><b id="dashPurchases">0</b><small>Jami xaridlar</small></article>
+        </div>
+        <div class="panel"><div class="panel-head"><h3>Tezkor boshqaruv</h3></div>
+          <div class="quick-grid">
+            <button data-go="shop">＋ Mahsulot qo‘shish</button>
+            <button data-go="admins">＋ Admin qo‘shish</button>
+            <button data-go="limits">⌁ Limitlarni sozlash</button>
+            <button data-go="custom">＋ Bo‘lim yaratish</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-admins">
+        <div class="section-head"><div><h2>Adminlar</h2><p>Adminlarni yaratish va boshqarish</p></div><button class="primary" id="addAdminBtn">＋ Admin qo‘shish</button></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Ism</th><th>Login</th><th>Holat</th><th>Amallar</th></tr></thead><tbody id="adminsTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-users">
+        <div class="section-head"><div><h2>Foydalanuvchilar</h2><p>Hisoblarni ko‘rish va boshqarish</p></div></div>
+        <div class="toolbar"><input id="userSearch" placeholder="Ism yoki ID bo‘yicha qidirish..."></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Foydalanuvchi</th><th>ID</th><th>Holat</th><th>Amallar</th></tr></thead><tbody id="usersTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-shop">
+        <div class="section-head"><div><h2>Magazin</h2><p>Mahsulotlar va vaqtli takliflar</p></div><button class="primary" id="addProductBtn">＋ Mahsulot qo‘shish</button></div>
+        <div class="info-banner">Vaqtli mahsulotlar uchun soat, minut va sekund kiriting. Belgilangan vaqt tugaganda mahsulot muddati tugagan deb belgilanadi.</div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Mahsulot</th><th>Narx</th><th>Vaqt</th><th>Holat</th><th>Amallar</th></tr></thead><tbody id="productsTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-avatars">
+        <div class="section-head"><div><h2>Avatarlar</h2><p>Avatarlarni boshqarish</p></div><button class="primary" id="addAvatarBtn">＋ Avatar qo‘shish</button></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Nomi</th><th>Narxi</th><th>Amallar</th></tr></thead><tbody id="avatarsTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-categories">
+        <div class="section-head"><div><h2>Kategoriyalar</h2><p>Magazin kategoriyalari</p></div><button class="primary" id="addCategoryBtn">＋ Kategoriya qo‘shish</button></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Nomi</th><th>Amallar</th></tr></thead><tbody id="categoriesTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-purchases">
+        <div class="section-head"><div><h2>Xaridlar</h2><p>Foydalanuvchilar xaridlari</p></div></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Foydalanuvchi</th><th>Mahsulot</th><th>Sana</th><th>Holat</th></tr></thead><tbody id="purchasesTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-promos">
+        <div class="section-head"><div><h2>Promo kodlar</h2><p>Mukofot kodlarini boshqarish</p></div><button class="primary" id="addPromoBtn">＋ Promo qo‘shish</button></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Kod</th><th>Mukofot</th><th>Amallar</th></tr></thead><tbody id="promosTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-limits">
+        <div class="section-head"><div><h2>Limitlar</h2><p>OWNER barcha limitlarni o‘zgartira oladi</p></div></div>
+        <div class="panel">
+          <div class="limit-row"><div><b>Magazin maksimal vaqti</b><small>Mahsulot uchun eng ko‘p vaqt</small></div><div class="limit-control"><input id="maxHours" type="number" min="0" max="24"><span>soat</span><button id="saveMaxHours" class="primary">Saqlash</button></div></div>
+          <p class="hint">Maksimal chegara 24 soatdan oshmaydi. Masalan, 12 soat qilib qo‘ysangiz, mahsulotga 12 soatdan ortiq vaqt kiritib bo‘lmaydi.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Maxsus limitlar</h3><button class="primary" id="addLimitBtn">＋ Limit qo‘shish</button></div>
+          <div id="limitsList"></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-custom">
+        <div class="section-head"><div><h2>Qo‘shimcha bo‘limlar</h2><p>OWNER o‘zi xohlagan bo‘limlarni yaratadi</p></div><button class="primary" id="addCustomBtn">＋ Bo‘lim yaratish</button></div>
+        <div id="customSections" class="custom-grid"></div>
+      </section>
+
+      <section class="page" id="page-statistics">
+        <div class="section-head"><div><h2>Statistika</h2><p>Tizimdagi umumiy ma’lumotlar</p></div></div>
+        <div class="stats-grid">
+          <article class="stat-card"><span>Foydalanuvchilar</span><b id="statUsers">0</b></article>
+          <article class="stat-card"><span>Mahsulotlar</span><b id="statProducts">0</b></article>
+          <article class="stat-card"><span>Avatarlar</span><b id="statAvatars">0</b></article>
+          <article class="stat-card"><span>Promo kodlar</span><b id="statPromos">0</b></article>
+        </div>
+      </section>
+
+      <section class="page" id="page-activity">
+        <div class="section-head"><div><h2>Faoliyat tarixi</h2><p>Panelda bajarilgan oxirgi amallar</p></div><button class="danger" id="clearActivity">Tarixni tozalash</button></div>
+        <div class="panel"><div id="activityList"></div></div>
+      </section>
+
+      <section class="page" id="page-settings">
+        <div class="section-head"><div><h2>Sozlamalar</h2><p>ST Admin panel sozlamalari</p></div></div>
+        <div class="panel settings-actions">
+          <button class="primary" id="exportData">JSON ma’lumotlarni yuklab olish</button>
+          <button class="danger" id="resetData">ST Admin ma’lumotlarini tozalash</button>
+          <p class="hint">Tozalash faqat ST Admin panel yaratgan ma’lumotlarga ta’sir qiladi. Umumiy magazin ma’lumotlarini o‘chirishdan oldin zaxira nusxa oling.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="modal-card">
+      <div class="modal-head"><h2 id="modalTitle">Yangi ma’lumot</h2><button id="closeModal" class="close">×</button></div>
+      <form id="modalForm"><div id="modalFields"></div><div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Bekor qilish</button><button class="primary" type="submit">Saqlash</button></div></form>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="st-admin.js"></script>
+</body>
+</html>
