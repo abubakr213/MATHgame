@@ -64,7 +64,34 @@ function getUserRecord() {
 
 const xdOf = xp => Math.floor(Number(xp || 0) / 100);
 
-let player = loadData();
+const MAX_LEVEL = 500;              // har bir fan uchun
+const SUBJECTS = [["arithmetic", "➗ Arifmetika"], ["algebra", "📐 Algebra"], ["geometry", "📏 Geometriya"]];
+const STAGE_ICONS = { arithmetic: "➗", algebra: "📐", geometry: "📏" };
+let levelTab = "arithmetic";
+
+function normalizePlayer(p) {
+    p.progress = p.progress || null;
+    p.done = p.done || null;
+    if (!p.progress || !p.done) {
+        const oldDone = (p.doneLevels || []).filter(n => n <= MAX_LEVEL);
+        p.done = { arithmetic: oldDone, algebra: [], geometry: [] };
+        p.progress = { arithmetic: Math.min(Math.max(p.level || 1, 1), MAX_LEVEL), algebra: 0, geometry: 0 };
+    }
+    return p;
+}
+
+function subjectUnlocked(cat) {
+    if (cat === "arithmetic") return true;
+    if (cat === "algebra") return player.done.arithmetic.includes(MAX_LEVEL);
+    if (cat === "geometry") return player.done.algebra.includes(MAX_LEVEL);
+    return true;
+}
+
+function totalDone() {
+    return player.done.arithmetic.length + player.done.algebra.length + player.done.geometry.length;
+}
+
+let player = normalizePlayer(loadData());
 
 let currentCategory = "arithmetic";
 let currentQuestions = [];
@@ -72,7 +99,7 @@ let questionIndex = 0;
 let correctAnswers = 0;
 let selectedAnswer = null;
 let gameTimer = null;
-let secondsLeft = 143;
+let secondsLeft = 143 + Math.floor(level / MAX_LEVEL * 120);
 let gameFinished = false;
 let testCount = 10;
 let currentLevel = 1;
@@ -152,6 +179,17 @@ function openPage(page) {
             button.dataset.page === page
         );
     });
+
+    // Telefonda: faol menyu tugmasi ko'rinib tursin va sahifa tepadan boshlansin
+    const activeBtn = document.querySelector(".nav-btn.active");
+    const navBox = activeBtn && activeBtn.parentElement;
+    if (navBox && navBox.scrollWidth > navBox.clientWidth) {
+        navBox.scrollTo({
+            left: activeBtn.offsetLeft - (navBox.clientWidth - activeBtn.clientWidth) / 2,
+            behavior: "smooth"
+        });
+    }
+    window.scrollTo({ top: 0 });
 }
 
 document.querySelectorAll(".nav-btn").forEach(button => {
@@ -170,35 +208,43 @@ document.querySelectorAll("[data-open]").forEach(button => {
    SUBJECTS
    ===================================== */
 
-const subjectRequirements = {
-    arithmetic: 1,
-    algebra: 1,
-    tests: 100,
-    geometry: 125,
-    logic: 150
-};
-
 function updateSubjects() {
     document.querySelectorAll(".subject-btn").forEach(button => {
         const category = button.dataset.category;
-        const required = subjectRequirements[category] || 1;
-        const unlocked = player.level >= required;
+        let unlocked = true;
+        let note = "";
+
+        if (category === "algebra" || category === "geometry") {
+            unlocked = subjectUnlocked(category);
+            note = category === "algebra"
+                ? `Arifmetika ${MAX_LEVEL}-darajasini o‘tgach ochiladi!`
+                : `Algebra ${MAX_LEVEL}-darajasini o‘tgach ochiladi!`;
+        } else if (category === "logic") {
+            unlocked = player.done.arithmetic.length >= 100;
+            note = "Arifmetikada 100 ta daraja o‘tgach ochiladi!";
+        } else if (category === "tests") {
+            unlocked = player.done.arithmetic.length >= 200;
+            note = "Arifmetikada 200 ta daraja o‘tgach ochiladi!";
+        }
 
         button.disabled = !unlocked;
         button.textContent = unlocked ? "Boshlash" : "🔒 Qulflangan";
 
         button.onclick = () => {
             if (!unlocked) {
-                alert(`${required}-darajada ochiladi!`);
+                alert(note);
                 return;
             }
-
             currentCategory = category;
 
             if (category === "tests") {
                 openPage("testSetup");
-            } else {
+            } else if (category === "logic") {
                 startGame(category);
+            } else {
+                levelTab = category;
+                renderLevels();
+                openPage("levels");
             }
         };
     });
@@ -212,43 +258,54 @@ function renderLevels() {
     const container = $("levelsList");
     if (!container) return;
 
+    let tabs = $("levelTabs");
+    if (!tabs) {
+        tabs = document.createElement("div");
+        tabs.id = "levelTabs";
+        tabs.className = "level-tabs";
+        container.before(tabs);
+    }
+    tabs.innerHTML = "";
+    SUBJECTS.forEach(([cat, label]) => {
+        const tab = document.createElement("button");
+        tab.className = "level-tab" + (cat === levelTab ? " active" : "");
+        tab.textContent = label + (subjectUnlocked(cat) ? "" : " 🔒");
+        tab.addEventListener("click", () => { levelTab = cat; renderLevels(); });
+        tabs.appendChild(tab);
+    });
+
     container.innerHTML = "";
 
-    const unlockedCount = player.level;
-    const completedCount = player.doneLevels.length;
-
-    if ($("unlockedCount")) {
-        $("unlockedCount").textContent = unlockedCount;
+    if (!subjectUnlocked(levelTab)) {
+        const need = levelTab === "algebra" ? "Arifmetika" : "Algebra";
+        container.innerHTML = `<p class="level-lock-note">🔒 Bu fan ${need} ${MAX_LEVEL}-darajasini o‘tgach ochiladi.</p>`;
+        if ($("unlockedCount")) $("unlockedCount").textContent = 0;
+        if ($("levelDoneCount")) $("levelDoneCount").textContent = 0;
+        return;
     }
 
-    if ($("levelDoneCount")) {
-        $("levelDoneCount").textContent = completedCount;
-    }
+    const progress = player.progress[levelTab];
+    const done = player.done[levelTab];
 
-    for (let i = 1; i <= 200; i++) {
-        const unlocked = i <= player.level;
-        const completed = player.doneLevels.includes(i);
+    if ($("unlockedCount")) $("unlockedCount").textContent = progress;
+    if ($("levelDoneCount")) $("levelDoneCount").textContent = done.length;
+
+    for (let i = 1; i <= MAX_LEVEL; i++) {
+        const unlocked = i <= progress;
+        const completed = done.includes(i);
 
         const button = document.createElement("button");
-        button.className = "level-card";
-
-        if (unlocked) button.classList.add("unlocked");
-        else button.classList.add("locked");
-
-        if (completed) button.classList.add("completed");
-
+        button.className = "level-card " + (unlocked ? "unlocked" : "locked") + (completed ? " completed" : "");
         button.innerHTML = `
             <span>${completed ? "✅" : unlocked ? "🏆" : "🔒"}</span>
             <b>${i}-daraja</b>
+            <small>${STAGE_ICONS[levelTab]}</small>
         `;
-
         button.disabled = !unlocked;
-
         button.addEventListener("click", () => {
             currentLevel = i;
-            startGame("arithmetic", i);
+            startGame(levelTab, i);
         });
-
         container.appendChild(button);
     }
 }
@@ -261,68 +318,163 @@ function randomNumber(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-function generateQuestion(category, level) {
-    let a, b, answer, text;
+function pick(list) {
+    return list[randomNumber(0, list.length - 1)];
+}
 
-    const difficulty = Math.min(level, 20);
+function clamp01(value, min = 0.05) {
+    return Math.min(1, Math.max(min, value));
+}
 
-    if (category === "algebra") {
-        const x = randomNumber(2, 15);
-        const multiplier = randomNumber(2, 9);
-        const extra = randomNumber(1, 15);
+// Qiyinlik t (0..1) oshgan sari yangi, murakkabroq turlar ochiladi
+function pickTier(list, t) {
+    const idx = Math.min(list.length - 1, Math.floor(t * list.length));
+    return pick(list.slice(Math.max(0, idx - 2), idx + 1));
+}
 
-        answer = x;
-        text = `${multiplier}x + ${extra} = ${multiplier * x + extra}. x = ?`;
-    } else if (category === "geometry") {
-        a = randomNumber(2, 15);
-        b = randomNumber(2, 15);
-        answer = a * b;
-        text = `To‘g‘ri to‘rtburchak tomonlari ${a} va ${b}. Yuzi qancha?`;
-    } else if (category === "logic") {
-        a = randomNumber(2, 10);
-        b = a * 2;
-        answer = b + 2;
-        text = `${a}, ${b}, ${answer - 2}, ?`;
-    } else {
-        const operation = ["+", "-", "×", "÷"][randomNumber(0, 3)];
+function evalTerms(nums, ops) {
+    const n = [nums[0]], o = [];
+    for (let i = 0; i < ops.length; i++) {
+        if (ops[i] === "×") n[n.length - 1] *= nums[i + 1];
+        else { o.push(ops[i]); n.push(nums[i + 1]); }
+    }
+    let result = n[0];
+    for (let i = 1; i < n.length; i++) result = o[i - 1] === "+" ? result + n[i] : result - n[i];
+    return result;
+}
 
-        if (operation === "+") {
-            a = randomNumber(5, 20 + difficulty * 3);
-            b = randomNumber(2, 20 + difficulty * 2);
-            answer = a + b;
-        } else if (operation === "-") {
-            a = randomNumber(10, 50 + difficulty * 3);
-            b = randomNumber(1, a);
-            answer = a - b;
-        } else if (operation === "×") {
-            a = randomNumber(2, 12);
-            b = randomNumber(2, 12);
-            answer = a * b;
+// 1-5: 1+9, 23+11 | 6-30: 45+32 | 31-80: 123+544, 455-233 | 81-200: 6×5, 8×11, 5×14
+// 201-300: 23×11, 35×68 | 301-400: 3 ta son | 401-500: 112+443×54−34
+function arithmeticByLevel(level) {
+    const r = randomNumber;
+    for (let attempt = 0; attempt < 60; attempt++) {
+        let nums, ops;
+        if (level <= 5) {
+            const m = level <= 2 ? 10 : 30;
+            nums = [r(1, m), r(1, m)]; ops = ["+"];
+        } else if (level <= 30) {
+            nums = [r(10, 99), r(10, 99)]; ops = [pick(["+", "-"])];
+        } else if (level <= 80) {
+            nums = [r(100, 999), r(100, 999)]; ops = [pick(["+", "-"])];
+        } else if (level <= 130) {
+            nums = [r(2, 12), r(2, 10 + Math.floor((level - 80) / 10))]; ops = ["×"];
+        } else if (level <= 200) {
+            nums = [r(2, 20), r(2, 20)]; ops = ["×"];
+        } else if (level <= 300) {
+            nums = [r(11, 99), r(11, 20 + Math.floor((level - 200) * 0.79))]; ops = ["×"];
+        } else if (level <= 400) {
+            const p = r(10, 99 + (level - 300) * 9), q = r(2, 20 + Math.floor((level - 300) / 4)), w = r(2, 20 + Math.floor((level - 300) / 4));
+            if (Math.random() < 0.5) { nums = [p, q, w]; ops = [pick(["+", "-"]), "×"]; }
+            else { nums = [q, w, p]; ops = ["×", pick(["+", "-"])]; }
         } else {
-            b = randomNumber(2, 12);
-            answer = randomNumber(2, 12);
-            a = b * answer;
+            const big = () => r(100, 999), mid = () => r(11, 99);
+            nums = [big(), big(), mid(), r(10, 99)];
+            ops = [pick(["+", "-"]), "×", pick(["+", "-"])];
+            if (Math.random() < 0.4) { nums = [mid(), mid(), big(), r(10, 99)]; ops = ["×", pick(["+", "-"]), pick(["+", "-"])]; }
         }
-
-        text = `${a} ${operation} ${b} = ?`;
+        const answer = evalTerms(nums, ops);
+        if (answer >= 0 && answer <= 999999) {
+            let text = String(nums[0]);
+            ops.forEach((op, i) => { text += ` ${op} ${nums[i + 1]}`; });
+            return { text: text + " = ?", answer };
+        }
     }
+    return { text: "12 + 13 = ?", answer: 25 };
+}
 
+function geometryQuestion(t) {
+    const s = () => randomNumber(2, 10 + Math.floor(t * 40));
+    const list = [
+        () => { const a = s(), b = s(); return { text: `To‘g‘ri to‘rtburchak tomonlari ${a} va ${b}. Yuzi qancha?`, answer: a * b }; },
+        () => { const a = s(), b = s(); return { text: `To‘g‘ri to‘rtburchak tomonlari ${a} va ${b}. Perimetri qancha?`, answer: 2 * (a + b) }; },
+        () => { const a = s(); return { text: `Kvadratning tomoni ${a}. Yuzi qancha?`, answer: a * a }; },
+        () => { const x = randomNumber(20, 80), y = randomNumber(20, 80); return { text: `Uchburchakning ikki burchagi ${x}° va ${y}°. Uchinchi burchagi necha gradus?`, answer: 180 - x - y }; },
+        () => { const b = s() * 2, h = s(); return { text: `Uchburchakning asosi ${b}, balandligi ${h}. Yuzi qancha?`, answer: b * h / 2 }; },
+        () => { const a = s(), b = s(), h = s() * 2; return { text: `Trapetsiyaning asoslari ${a} va ${b}, balandligi ${h}. Yuzi qancha?`, answer: (a + b) * h / 2 }; },
+        () => { const [p, q, r] = pick([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25]]); const k = randomNumber(1, 2 + Math.floor(t * 12)); return { text: `To‘g‘ri burchakli uchburchakning katetlari ${p * k} va ${q * k}. Gipotenuzasi qancha?`, answer: r * k }; },
+        () => { const a = s(); return { text: `Kubning qirrasi ${a}. Hajmi qancha?`, answer: a ** 3 }; },
+        () => { const n = randomNumber(5, 12 + Math.floor(t * 10)); return { text: `${n} burchakli qavariq ko‘pburchakning ichki burchaklari yig‘indisi necha gradus?`, answer: (n - 2) * 180 }; },
+        () => { const a = s(), b = s(), c = s(); return { text: `Qirralari ${a}, ${b}, ${c} bo‘lgan parallelepipedning hajmi qancha?`, answer: a * b * c }; }
+    ];
+    return pickTier(list, t)();
+}
+
+function algebraQuestion(t) {
+    const n = () => randomNumber(2, 8 + Math.floor(t * 40));
+    const list = [
+        () => { const x = n(), a = n(); return { text: `x + ${a} = ${x + a}. x = ?`, answer: x }; },
+        () => { const a = n(), x = a + n(); return { text: `x − ${a} = ${x - a}. x = ?`, answer: x }; },
+        () => { const x = randomNumber(2, 15), m = randomNumber(2, 9 + Math.floor(t * 10)); return { text: `${m}x = ${m * x}. x = ?`, answer: x }; },
+        () => { const x = randomNumber(2, 20), m = randomNumber(2, 12), e = n(); return { text: `${m}x + ${e} = ${m * x + e}. x = ?`, answer: x }; },
+        () => { const a = randomNumber(2, 20), b = randomNumber(2, 20), c = randomNumber(1, a + b - 1); return { text: `${a}a + ${b}a − ${c}a = (?)·a. Qavs ichida qaysi son bo‘ladi?`, answer: a + b - c }; },
+        () => {
+            const a2 = n(), a1 = a2 + n(), b1 = n(), b2 = n();
+            return pick([
+                { text: `(${a1}a + ${b1}b) + (${a2}a + ${b2}b) ifodada a oldidagi son nechta?`, answer: a1 + a2 },
+                { text: `(${a1}a + ${b1}b) + (${a2}a + ${b2}b) ifodada b oldidagi son nechta?`, answer: b1 + b2 },
+                { text: `(${a1}a + ${b1}b) − (${a2}a + ${b2}b) ifodada a oldidagi son nechta?`, answer: a1 - a2 }
+            ]);
+        },
+        () => { const x = randomNumber(2, 15), a = randomNumber(2, 9), b = n(); return { text: `${a}(x + ${b}) = ${a * (x + b)}. x = ?`, answer: x }; },
+        () => { const x = randomNumber(2, 20), a = randomNumber(2, 9), p = n(); return { text: `${a}x + ${p} = x + ${(a - 1) * x + p}. x = ?`, answer: x }; },
+        () => { const x = randomNumber(2, 30); return { text: `x² = ${x * x}, x > 0. x = ?`, answer: x }; },
+        () => { const x = randomNumber(2, 40), y = randomNumber(1, x - 1); return { text: `x + y = ${x + y}, x − y = ${x - y}. x = ?`, answer: x }; },
+        () => { const r1 = randomNumber(1, 12), r2 = randomNumber(r1 + 1, 20); return { text: `x² − ${r1 + r2}x + ${r1 * r2} = 0 tenglamaning katta ildizi nechaga teng?`, answer: r2 }; }
+    ];
+    return pickTier(list, t)();
+}
+
+// 701-999: aralash, tasodifiy va qiyin testlar
+function mixedQuestion(level) {
+    const t = clamp01(level / 1500, 0.2);
+
+    const extras = [
+        () => { const p = pick([5, 10, 15, 20, 25, 40, 50, 60, 75]), v = randomNumber(2, 60) * 20; return { text: `${v} sonning ${p}% i nechaga teng?`, answer: v * p / 100 }; },
+        () => { const a = randomNumber(5, 40); return { text: `${a}² = ?`, answer: a * a }; },
+        () => { const a = randomNumber(3, 15); return { text: `${a}³ = ?`, answer: a ** 3 }; },
+        () => { const a = randomNumber(2, 9), q = randomNumber(2, 4); return { text: `${a}, ${a * q}, ${a * q * q}, ${a * q ** 3}, ? Keyingi had qaysi?`, answer: a * q ** 4 }; },
+        () => { const d = randomNumber(3, 25), a1 = randomNumber(1, 50); return { text: `${a1}, ${a1 + d}, ${a1 + 2 * d}, ${a1 + 3 * d}, ? Keyingi had qaysi?`, answer: a1 + 4 * d }; }
+    ];
+
+    const roll = randomNumber(0, 5);
+    if (roll === 0) return arithmeticByLevel(Math.max(1, Math.round(t * MAX_LEVEL)));
+    if (roll === 1) return geometryQuestion(t);
+    if (roll === 2) return algebraQuestion(t);
+    return pick(extras)();
+}
+
+function buildOptions(answer) {
     const options = new Set([answer]);
+    const spread = Math.max(5, Math.round(Math.abs(answer) * 0.12));
+    let guard = 0;
 
-    while (options.size < 4) {
-        const difference = randomNumber(1, 10);
-        const wrong = answer + (Math.random() > 0.5 ? difference : -difference);
+    while (options.size < 4 && guard++ < 300) {
+        const diff = randomNumber(1, spread);
+        const wrong = answer + (Math.random() > 0.5 ? diff : -diff);
+        if (wrong >= 0 && wrong !== answer) options.add(wrong);
+    }
+    while (options.size < 4) options.add(answer + options.size + 1);
 
-        if (wrong >= 0 && wrong !== answer) {
-            options.add(wrong);
-        }
+    return [...options].sort(() => Math.random() - 0.5);
+}
+
+function generateQuestion(category, level) {
+    let q;
+
+    if (category === "arithmetic") {
+        q = arithmeticByLevel(level);
+    } else if (category === "geometry") {
+        q = geometryQuestion(clamp01(level / MAX_LEVEL));
+    } else if (category === "algebra") {
+        q = algebraQuestion(clamp01(level / MAX_LEVEL));
+    } else if (category === "tests") {
+        q = mixedQuestion(level);
+    } else {
+        const a = randomNumber(2, 10);
+        q = { text: `${a}, ${a * 2}, ${a * 3}, ?`, answer: a * 4 };
     }
 
-    return {
-        text,
-        answer,
-        options: [...options].sort(() => Math.random() - 0.5)
-    };
+    return { text: q.text, answer: q.answer, options: buildOptions(q.answer) };
 }
 
 /* =====================================
@@ -334,6 +486,7 @@ function startGame(category = "arithmetic", level = player.level) {
 
     currentCategory = category;
     currentLevel = level;
+    $("game")?.classList.remove("finished");
 
     questionIndex = 0;
     correctAnswers = 0;
@@ -512,32 +665,65 @@ function finishGame() {
 
     const total = currentQuestions.length;
     const boostOn = player.boost && player.boost.until > Date.now();
-    const reward = Math.max(10, Math.round(10 + correctAnswers * 7)) *
-        (boostOn ? player.boost.mult : 1);
-    const gainedXP = correctAnswers * 5;
+    const baseReward = { 10: 30, 9: 25, 8: 20, 7: 15, 6: 10, 5: 5 }[correctAnswers] || 0;
+    const reward = baseReward * (boostOn ? player.boost.mult : 1);
+    const gainedXP = correctAnswers * 2;
 
     player.gold += reward;
     player.xp += gainedXP;
     player.completed++;
     player.correct += correctAnswers;
 
-    if (correctAnswers >= 5) {
-        player.doneLevels = [
-            ...new Set([...player.doneLevels, currentLevel])
-        ];
+    let unlockNote = "";
+    const cat = currentCategory;
 
-        if (currentLevel >= player.level) {
-            player.level = currentLevel + 1;
+    if (correctAnswers >= 5 && player.done[cat]) {
+        if (!player.done[cat].includes(currentLevel)) player.done[cat].push(currentLevel);
+        if (currentLevel >= player.progress[cat] && currentLevel < MAX_LEVEL) {
+            player.progress[cat] = currentLevel + 1;
         }
+        if (cat === "arithmetic" && currentLevel === MAX_LEVEL) {
+            player.progress.algebra = Math.max(player.progress.algebra, 1);
+            unlockNote = "🔓 Algebra ochildi!";
+        }
+        if (cat === "algebra" && currentLevel === MAX_LEVEL) {
+            player.progress.geometry = Math.max(player.progress.geometry, 1);
+            unlockNote = "🔓 Geometriya ochildi!";
+        }
+        player.level = totalDone() + 1;
     }
 
     player.streak = correctAnswers >= 5 ? player.streak + 1 : 0;
 
     savePlayer();
 
-    const message = correctAnswers >= 5
-        ? "🎉 Tabriklaymiz! Keyingi daraja ochildi!"
-        : "💪 Yana urinib ko‘ring! 5 ta to‘g‘ri javob kerak.";
+    const allDone = correctAnswers >= 5 && cat === "geometry" && currentLevel >= MAX_LEVEL;
+    if (allDone) {
+        player.finishedAll = true;
+        savePlayer();
+    }
+
+    const message = allDone
+        ? "🏆 Barakalla!"
+        : correctAnswers >= 5
+            ? "🎉 Tabriklaymiz! Keyingi daraja ochildi!"
+            : "💪 Yana urinib ko‘ring! 5 ta to‘g‘ri javob kerak.";
+
+    const finalSms = allDone ? `
+            <div class="final-sms">
+                <b>📩 Yangi xabar</b>
+                <p>Barakalla, siz barcha darajalarni o‘tdingiz!</p>
+                <p>Yangi darajalar har oyda chiqadi.</p>
+                <p>O‘ynaganingiz uchun rahmat! ❤️</p>
+            </div>` : "";
+
+    const passed = correctAnswers >= 5;
+    const isSubject = !!player.done[cat];
+    const nextLevel = passed && isSubject && currentLevel < MAX_LEVEL ? currentLevel + 1 : null;
+    const nextSubject = passed && currentLevel >= MAX_LEVEL
+        ? (cat === "arithmetic" ? "algebra" : cat === "algebra" ? "geometry" : null)
+        : null;
+    const finishedLevel = currentLevel;
 
     const result = `
         <div class="result-card">
@@ -545,19 +731,35 @@ function finishGame() {
             <p>To‘g‘ri javoblar: ${correctAnswers} / ${total}</p>
             <p>🪙 Mukofot: ${reward} oltin</p>
             <p>⚡ Tajriba: ${gainedXP} XP</p>
-            <button class="primary-btn" id="resultHome">Bosh sahifa</button>
-            <button class="primary-btn" id="resultAgain">Qayta o‘ynash</button>
+            ${finalSms}
+            ${unlockNote ? `<p><b>${unlockNote}</b></p>` : ""}
+            ${nextLevel ? `<button class="primary-btn" id="resultNext">➡️ Keyingi daraja (${nextLevel})</button>` : ""}
+            ${nextSubject ? `<button class="primary-btn" id="resultNextSubject">🔓 ${nextSubject === "algebra" ? "Algebraga" : "Geometriyaga"} o‘tish</button>` : ""}
+            <button class="primary-btn" id="resultAgain">🔁 Qayta o‘ynash</button>
+            <button class="secondary-btn" id="resultLevels">🏆 Darajalar</button>
+            <button class="secondary-btn" id="resultHome">Bosh sahifa</button>
         </div>
     `;
 
+    $("game")?.classList.add("finished");
     $("gameStory").innerHTML = result;
     $("question").textContent = "Test tugadi!";
     $("answers").innerHTML = "";
     $("nextQuestion").hidden = true;
 
     $("resultHome")?.addEventListener("click", () => openPage("home"));
+    $("resultNext")?.addEventListener("click", () => startGame(cat, nextLevel));
+    $("resultNextSubject")?.addEventListener("click", () => {
+        levelTab = nextSubject;
+        startGame(nextSubject, 1);
+    });
+    $("resultLevels")?.addEventListener("click", () => {
+        if (isSubject) levelTab = cat;
+        renderLevels();
+        openPage("levels");
+    });
     $("resultAgain")?.addEventListener("click", () =>
-        startGame(currentCategory, currentLevel)
+        startGame(cat, finishedLevel)
     );
 }
 
@@ -582,7 +784,7 @@ $("beginTest")?.addEventListener("click", () => {
 
     currentQuestions = Array.from(
         { length: testCount },
-        () => generateQuestion("arithmetic", player.level)
+        () => generateQuestion("tests", player.level)
     );
 
     showQuestion();
@@ -711,7 +913,7 @@ function createPromoArea() {
     area.className = "settings-card";
 
     area.innerHTML = `
-        <h2>🎁 Promo-kod</h2>
+        <h3>🎁 Promo-kod</h3>
         <p>Admin yoki ST Admin bergan promo-kodni kiriting.</p>
         <div class="promo-form">
             <input id="promoInput" type="text" placeholder="Promo-kodni kiriting">
@@ -1065,128 +1267,9 @@ updateInterface();
 // UZBEKCHA - RUSCHA TIL TIZIMI
 // ===============================
 
-const translations = {
-    "Bosh sahifa": "Главная",
-    "Sarguzasht": "Приключение",
-    "Darajalar": "Уровни",
-    "Reyting": "Рейтинг",
-    "Profil": "Профиль",
-    "Statistika": "Статистика",
-    "Do‘kon": "Магазин",
-    "Do'kon": "Магазин",
-    "Boshlash": "Начать",
-    "Davom etish": "Продолжить",
-    "Orqaga": "Назад",
-    "Keyingi savol": "Следующий вопрос",
-    "Tekshirish": "Проверить",
-    "Saqlash": "Сохранить",
-    "Bekor qilish": "Отмена",
-    "Sotib olish": "Купить",
-    "Oltin": "Золото",
-    "Daraja": "Уровень",
-    "Tajriba": "Опыт",
-    "O‘yin": "Игра",
-    "O'yin": "Игра",
-    "Savol": "Вопрос",
-    "Javob": "Ответ",
-    "To‘g‘ri!": "Правильно!",
-    "To'g'ri!": "Правильно!",
-    "Noto‘g‘ri!": "Неправильно!",
-    "Noto'g'ri!": "Неправильно!",
-    "Ismingiz": "Ваше имя",
-    "Login": "Логин",
-    "Parol": "Пароль",
-    "Eski parol": "Старый пароль",
-    "Yangi parol": "Новый пароль",
-    "Parolni tasdiqlash": "Подтвердить пароль",
-    "Foydalanuvchi": "Пользователь",
-    "Algebra": "Алгебра",
-    "Arifmetika": "Арифметика",
-    "Geometriya": "Геометрия",
-    "Mantiq": "Логика",
-    "Testlar": "Тесты",
-    "Oson": "Лёгкий",
-    "O‘rta": "Средний",
-    "O'rta": "Средний",
-    "Qiyin": "Сложный",
-    "Sotib olindi!": "Куплено!",
-    "Mablag‘ yetarli emas!": "Недостаточно средств!",
-    "Mablag' yetarli emas!": "Недостаточно средств!",
-    "Promo kod": "Промокод",
-    "Promo kodni qo‘llash": "Применить промокод",
-    "Promo kodni qo'llash": "Применить промокод",
-    "Bepul": "Бесплатно",
-    "Do‘kon": "Магазин",
-    "Xush kelibsiz!": "Добро пожаловать!",
-    "Sizning balansingizga 100 oltin tanga qo‘shildi": "На ваш баланс добавлено 100 золотых монет"
-};
-
+// Tarjima i18n.js faylida (statik va dinamik matnlar, savollar, xabarlar)
 function translatePage(language) {
-    const isRussian = language === "ru";
-
-    // Oddiy matnlarni tarjima qilish
-    const walker = document.createTreeWalker(
-        document.body,
-        NodeFilter.SHOW_TEXT
-    );
-
-    let node;
-
-    while (node = walker.nextNode()) {
-        const original = node.nodeValue.trim();
-
-        if (!original) continue;
-
-        if (isRussian && translations[original]) {
-            node.nodeValue = node.nodeValue.replace(
-                original,
-                translations[original]
-            );
-        } else if (!isRussian) {
-            const originalText = Object.keys(translations).find(
-                key => translations[key] === original
-            );
-
-            if (originalText) {
-                node.nodeValue = node.nodeValue.replace(
-                    original,
-                    originalText
-                );
-            }
-        }
-    }
-
-    // Input placeholder tarjimasi
-    document.querySelectorAll("input, textarea").forEach(element => {
-        const placeholder = element.getAttribute("placeholder");
-
-        if (!element.dataset.uzPlaceholder && placeholder) {
-            element.dataset.uzPlaceholder = placeholder;
-        }
-
-        const original = element.dataset.uzPlaceholder;
-
-        if (original) {
-            element.placeholder = isRussian
-                ? (translations[original] || original)
-                : original;
-        }
-    });
-
-    // Select ichidagi variantlar
-    document.querySelectorAll("select option").forEach(option => {
-        if (!option.dataset.uzText) {
-            option.dataset.uzText = option.textContent;
-        }
-
-        const original = option.dataset.uzText;
-
-        option.textContent = isRussian
-            ? (translations[original] || original)
-            : original;
-    });
-
-    localStorage.setItem("math_games_language", language);
+    if (window.I18N) window.I18N.setLang(language);
 }
 
 // Til tanlash

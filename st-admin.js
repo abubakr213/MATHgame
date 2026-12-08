@@ -464,7 +464,7 @@ const accLogin = mk("p"), accPass = mk("p"), accBtn = btn("Parolni ko‘rsatish"
   accPass.textContent = "Parol: " + (shown ? "••••••••" : staff().st.password);
   accBtn.textContent = shown ? "Parolni ko‘rsatish" : "Parolni yashirish";
 });
-accLogin.textContent = "Login: " + ME.login; accPass.textContent = "Parol: ••••••••";
+accLogin.textContent = "Login: " + login; accPass.textContent = "Parol: ••••••••";
 accLogin.style.margin = accPass.style.margin = "8px 0";
 accPanel.append(accLogin, accPass, accBtn);
 $("page-settings").append(accPanel);

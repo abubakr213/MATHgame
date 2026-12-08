@@ -438,9 +438,9 @@ p {
 .settings-card input,
 .settings-card select,
 .promo-form input {
-    width: 100%;
-    padding: 13px;
-    border-radius: 10px;
+    width: 50%;
+    padding: 11px;
+    border-radius: 5px;
     border: 1px solid #514477;
     background: #100e20;
     color: white;
@@ -983,3 +983,29 @@ body[data-color="green"] { --purple: #35b989; }
 }
 .final-sms b { display: block; margin-bottom: 8px; color: #ffd66b; }
 .final-sms p { margin: 4px 0; }
+
+/* ===== FAN TANLASH (darajalar sahifasi) ===== */
+.level-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+.level-tab {
+    padding: 11px 16px; border-radius: 12px; border: 1px solid #ffffff1f;
+    background: #17142b; color: #aaa4c2; font-weight: 700; cursor: pointer; min-height: 44px;
+}
+.level-tab.active { background: linear-gradient(120deg, #8b5cf6, #5b32c4); color: #fff; border-color: transparent; }
+.level-lock-note { grid-column: 1 / -1; padding: 22px; border-radius: 14px; background: #17142b; color: #d6c5ff; }
+
+.result-card .primary-btn, .result-card .secondary-btn { display: block; width: 100%; margin: 8px 0; min-height: 46px; }
+
+/* ===== TELEFON: natija oynasi, fan tugmalari ===== */
+@media (max-width: 650px) {
+    #game.finished #gameCharacter,
+    #game.finished #gameTitle { display: none; }
+    #game.finished .game-card { padding-top: 14px; }
+    .result-card h2 { font-size: 22px; line-height: 1.3; }
+    .result-card p { font-size: 15px; }
+
+    .level-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 14px; }
+    .level-tabs::-webkit-scrollbar { display: none; }
+    .level-tab { flex: 0 0 auto; padding: 10px 12px; font-size: 13px; white-space: nowrap; }
+
+    .final-sms { padding: 14px; font-size: 14px; }
+}
