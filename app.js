@@ -120,6 +120,7 @@ function savePlayer() {
         rec.level = player.level;
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
     }
+    if (window.cloud) cloud.pushPlayer(player);   // serverga (Firebase) saqlash
     updateInterface();
 }
 
@@ -913,7 +914,7 @@ function createPromoArea() {
     area.className = "settings-card";
 
     area.innerHTML = `
-        <h3>🎁 Promo-kod</h3>
+        <h2>🎁 Promo-kod</h2>
         <p>Admin yoki ST Admin bergan promo-kodni kiriting.</p>
         <div class="promo-form">
             <input id="promoInput" type="text" placeholder="Promo-kodni kiriting">
@@ -1029,30 +1030,35 @@ function renderRanking() {
     const body = $("rankingList");
     if (!body) return;
 
-    const list = getAllUsers().map(u => ({
-        username: u.username || "Player",
-        level: Number(u.level || 1),
-        xp: Number(u.xp || 0),
-        gold: Number(u.gold || 0),
-        created: u.created || null
-    }));
+    const draw = users => {
+        const list = users.map(u => ({
+            username: u.username || "Player",
+            level: Number(u.level || 1),
+            xp: Number(u.xp || 0),
+            gold: Number(u.gold || 0),
+            created: u.created || null
+        }));
+        list.sort((a, b) => b.xp - a.xp);
+        body.innerHTML = "";
 
-    list.sort((a, b) => b.xp - a.xp);
-    body.innerHTML = "";
-
-    list.slice(0, 20).forEach((user, index) => {
-        const row = document.createElement("tr");
-        row.style.cursor = "pointer";
-
-        [index + 1, user.username, user.level, xdOf(user.xp)].forEach(value => {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.appendChild(cell);
+        list.slice(0, 20).forEach((user, index) => {
+            const row = document.createElement("tr");
+            row.style.cursor = "pointer";
+            [index + 1, user.username, user.level, xdOf(user.xp)].forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+            row.addEventListener("click", () => showPublicProfile(user));
+            body.appendChild(row);
         });
+    };
 
-        row.addEventListener("click", () => showPublicProfile(user));
-        body.appendChild(row);
-    });
+    if (window.cloud) {
+        cloud.topUsers(20).then(draw).catch(() => draw(getAllUsers()));
+    } else {
+        draw(getAllUsers());
+    }
 }
 
 function showPublicProfile(user) {
@@ -1104,66 +1110,30 @@ function profileMsg(id, text, ok = false) {
     el.style.color = ok ? "#35c98b" : "#ff6b6b";
 }
 
-$("saveProfileBtn")?.addEventListener("click", () => {
+$("saveProfileBtn")?.addEventListener("click", async () => {
     const newName = $("editUsername").value.trim();
     const current = $("editCurrentPassword").value;
-    const users = getAllUsers();
-    const rec = users.find(u =>
-        (u.username || "").toLowerCase() === SESSION_NAME.toLowerCase());
 
-    if (!rec) return profileMsg("profileMessage", "Akkaunt topilmadi.");
     if (!current) return profileMsg("profileMessage", "Hozirgi parolni kiriting.");
-    if (current !== rec.password) return profileMsg("profileMessage", "Hozirgi parol noto‘g‘ri!");
     if (newName.length < 3) return profileMsg("profileMessage", "Ism kamida 3 ta belgidan iborat bo‘lsin.");
-    if (["admin", "stadmin"].includes(newName.toLowerCase())) {
-        return profileMsg("profileMessage", "Bu ismni tanlab bo‘lmaydi.");
-    }
-    if (users.some(u => u !== rec &&
-        (u.username || "").toLowerCase() === newName.toLowerCase())) {
-        return profileMsg("profileMessage", "Bu ism band. Boshqa ism tanlang.");
-    }
-    if (newName === rec.username) return profileMsg("profileMessage", "Bu sizning hozirgi ismingiz.");
+    if (newName === player.username) return profileMsg("profileMessage", "Bu sizning hozirgi ismingiz.");
 
-    const oldName = rec.username;
-    rec.username = newName;
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-
-    // O'yin ma'lumotini yangi ism ostiga ko'chiramiz
-    player.username = newName;
-    player.login = newName;
-    localStorage.setItem("math_games_player_data:" + newName.toLowerCase(), JSON.stringify(player));
-    if (DB_KEY !== "math_games_player_data:" + newName.toLowerCase()) {
-        localStorage.removeItem(DB_KEY);
-    }
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ username: newName }));
-
-    // Agar bu akkaunt admin bo'lsa, admin logini ham yangilanadi
     try {
-        const staff = JSON.parse(localStorage.getItem("mg_staff"));
-        const adm = staff && staff.admins && staff.admins.find(a => a.login === oldName);
-        if (adm) {
-            adm.login = newName;
-            localStorage.setItem("mg_staff", JSON.stringify(staff));
-        }
-    } catch {}
-
-    profileMsg("profileMessage", "Ism o‘zgartirildi!", true);
-    setTimeout(() => window.location.reload(), 900);
+        await cloud.rename(newName, current);
+        profileMsg("profileMessage", "Ism o‘zgartirildi!", true);
+        setTimeout(() => window.location.reload(), 900);
+    } catch (e) {
+        profileMsg("profileMessage", cloud.errorText(e, "uz", "profile"));
+    }
 });
 
-$("changePasswordBtn")?.addEventListener("click", () => {
+$("changePasswordBtn")?.addEventListener("click", async () => {
     const oldPassword = $("oldPassword").value;
     const newPassword = $("newPassword").value;
     const confirmPassword = $("confirmPassword").value;
-    const users = getAllUsers();
-    const rec = users.find(u =>
-        (u.username || "").toLowerCase() === SESSION_NAME.toLowerCase());
 
     if (!oldPassword || !newPassword || !confirmPassword) {
         return profileMsg("passwordMessage", "Barcha maydonlarni to‘ldiring.");
-    }
-    if (!rec || oldPassword !== rec.password) {
-        return profileMsg("passwordMessage", "Hozirgi parol noto‘g‘ri!");
     }
     if (newPassword.length < 8) {
         return profileMsg("passwordMessage", "Yangi parol kamida 8 ta belgidan iborat bo‘lsin.");
@@ -1175,10 +1145,13 @@ $("changePasswordBtn")?.addEventListener("click", () => {
         return profileMsg("passwordMessage", "Yangi parol eskisidan farq qilsin.");
     }
 
-    rec.password = newPassword;
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    $("oldPassword").value = $("newPassword").value = $("confirmPassword").value = "";
-    profileMsg("passwordMessage", "Parol muvaffaqiyatli o‘zgartirildi!", true);
+    try {
+        await cloud.changePassword(oldPassword, newPassword);
+        $("oldPassword").value = $("newPassword").value = $("confirmPassword").value = "";
+        profileMsg("passwordMessage", "Parol muvaffaqiyatli o‘zgartirildi!", true);
+    } catch (e) {
+        profileMsg("passwordMessage", cloud.errorText(e, "uz", "profile"));
+    }
 });
 
 /* =====================================
@@ -1253,7 +1226,9 @@ $("logoutBtn")?.addEventListener("click", () => {
     if (confirm("Hisobdan chiqmoqchimisiz?")) {
         sessionStorage.clear();
         localStorage.removeItem(SESSION_KEY);
-        window.location.href = "login.html";
+        Promise.resolve(window.cloud && cloud.flush().then(() => cloud.logout()))
+            .catch(() => {})
+            .then(() => { window.location.href = "login.html"; });
     }
 });
 

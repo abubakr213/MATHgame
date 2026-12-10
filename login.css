@@ -269,3 +269,6 @@ body.recovery-mode .forgot-link { color: #cfe0ff; }
 #recoveryForm, #newPasswordForm { text-align: left; }
 #recoveryForm::before, #newPasswordForm::before { display: table; margin: 0 auto 14px; }
 #recoveryForm h2::before, #newPasswordForm h2::before { text-align: center; }
+
+/* Parolni tiklash hozircha o'chirilgan (Firebase'da email orqali qo'shiladi) */
+#forgotBtn { display: none !important; }
