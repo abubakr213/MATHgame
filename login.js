@@ -93,6 +93,7 @@ loginTab.addEventListener("click", () => {
     loginTab.classList.add("active");
     registerTab.classList.remove("active");
     showForm("login");
+});
 
 // ===== O'zbekcha / Ruscha =====
 const LOGIN_UZ = {
@@ -113,7 +114,15 @@ const LOGIN_UZ = {
     "Введите имя пользователя":"Foydalanuvchi nomini kiriting","Введите пароль":"Parolni kiriting",
     "Придумайте имя пользователя":"Foydalanuvchi nomini o‘ylab toping","Придумайте пароль":"Parol o‘ylab toping",
     "Введите новый пароль":"Yangi parolni kiriting","Например: 250":"Masalan: 250",
-    "Например: 5":"Masalan: 5","Например: 120":"Masalan: 120"
+    "Например: 5":"Masalan: 5","Например: 120":"Masalan: 120","Введите имя пользователя и пароль.":"Foydalanuvchi nomi va parolni kiriting.",
+    "Имя пользователя или email":"Foydalanuvchi nomi yoki email",
+    "Email (для восстановления пароля)":"Email (parolni tiklash uchun)",
+    "Необязательно. Без email пароль восстановить нельзя.":"Majburiy emas. Email bo‘lmasa parolni tiklab bo‘lmaydi.",
+    "Введите email, указанный при регистрации. Мы отправим ссылку для сброса пароля.":"Ro‘yxatdan o‘tishda ko‘rsatilgan emailni kiriting. Parolni tiklash havolasini yuboramiz.",
+    "Отправить ссылку":"Havolani yuborish",
+    "Не помните пароль?":"Parol esingizda yo‘qmi?",
+    "Введите корректный email.":"To‘g‘ri email kiriting.",
+    "Если аккаунт с таким email существует, мы отправили письмо со ссылкой. Проверьте почту (и папку «Спам»).":"Agar bunday email bilan akkaunt bo‘lsa, havola yuborildi. Pochtani (va «Spam» papkasini) tekshiring."
 };
 const loginOriginal = new Map();
 function applyLoginLang(lang) {
@@ -143,7 +152,7 @@ if (langSel) {
         applyLoginLang(langSel.value);
     });
 }
-});
+
 
 // Вкладка регистрации
 registerTab.addEventListener("click", () => {
@@ -152,168 +161,79 @@ registerTab.addEventListener("click", () => {
     showForm("register");
 });
 
-// Регистрация
-registerForm.addEventListener("submit", event => {
-    event.preventDefault();
+function lang() { return langSel ? langSel.value : "ru"; }
+function setBusy(form, busy) {
+    const b = form.querySelector('button[type="submit"]');
+    if (b) b.disabled = busy;
+}
 
+// Регистрация (Firebase)
+registerForm.addEventListener("submit", async event => {
+    event.preventDefault();
     const username = document.getElementById("registerUsername").value.trim();
+    const email = document.getElementById("registerEmail").value.trim();
     const password = document.getElementById("registerPassword").value;
     const repeat = document.getElementById("repeatPassword").value;
 
-    if (username.length < 3) {
-        return showMessage("registerMessage", "Имя должно содержать минимум 3 символа.");
+    if (username.length < 3) return showMessage("registerMessage", "Имя должно содержать минимум 3 символа.");
+    if (password.length < 8) return showMessage("registerMessage", "Пароль должен содержать минимум 8 символов.");
+    if (password !== repeat) return showMessage("registerMessage", "Пароли не совпадают.");
+
+    setBusy(registerForm, true);
+    try {
+        await cloud.register(username, password, email);
+        showMessage("registerMessage", "Аккаунт успешно создан!", true);
+        window.location.href = "index.html";
+    } catch (e) {
+        showMessage("registerMessage", cloud.errorText(e, lang()));
+        setBusy(registerForm, false);
     }
-
-    if (password.length < 8) {
-        return showMessage("registerMessage", "Пароль должен содержать минимум 8 символов.");
-    }
-
-    if (password !== repeat) {
-        return showMessage("registerMessage", "Пароли не совпадают.");
-    }
-
-    const users = getUsers();
-
-    if (users.some(user =>
-        user.username?.toLowerCase() === username.toLowerCase()
-    )) {
-        return showMessage("registerMessage", "Это имя пользователя уже занято.");
-    }
-
-    const newUser = {
-        username,
-        password,
-        gold: 100,
-        level: 1,
-        xp: 0,
-        created: Date.now()
-    };
-
-    users.push(newUser);
-    saveUsers(users);
-
-    showMessage("registerMessage", "Аккаунт успешно создан!", true);
-
-    registerForm.reset();
-
-    setTimeout(() => {
-        document.getElementById("loginUsername").value = username;
-        loginTab.click();
-    }, 900);
 });
 
-// Вход
-loginForm.addEventListener("submit", event => {
+// Вход (Firebase)
+loginForm.addEventListener("submit", async event => {
     event.preventDefault();
-
     const username = document.getElementById("loginUsername").value.trim();
     const password = document.getElementById("loginPassword").value;
 
-    // ADMIN / STADMIN: panelga o'tish
-    const staffName = username.toLowerCase();
-    if (staffName === "admin" || staffName === "stadmin") {
-        window.location.href = staffName === "admin" ? "admin.html?role=admin" : "admin.html?role=st";
-        return;
+    if (!username || !password) {
+        return showMessage("loginMessage", "Введите имя пользователя и пароль.");
     }
 
-    const user = findUser(username);
-
-    if (!user || user.password !== password) {
-        return showMessage("loginMessage", "Неверное имя пользователя или пароль.");
+    setBusy(loginForm, true);
+    try {
+        await cloud.login(username, password);
+        window.location.href = "index.html";
+    } catch (e) {
+        showMessage("loginMessage", cloud.errorText(e, lang()));
+        setBusy(loginForm, false);
     }
-
-    // Сохраняем сессию
-    localStorage.setItem(SESSION_KEY, JSON.stringify({
-        username: user.username
-    }));
-
-    window.location.href = "index.html";
 });
 
-// Забыли пароль
+// Забыли пароль: ссылка для сброса приходит на email
 forgotBtn.addEventListener("click", () => {
     recoveryForm.reset();
+    showMessage("recoveryMessage", "");
     showForm("recovery");
 });
 
-// Проверка данных аккаунта
-recoveryForm.addEventListener("submit", event => {
+recoveryForm.addEventListener("submit", async event => {
     event.preventDefault();
-
-    const username = document.getElementById("recoveryUsername").value.trim();
-    const level = Number(document.getElementById("recoveryLevel").value);
-    const xd = Number(document.getElementById("recoveryXD").value);
-    const xp = Number(document.getElementById("recoveryXP").value);
-
-    const user = findUser(username);
-
-    if (!user) {
-        return showMessage("recoveryMessage", "Аккаунт не найден.");
+    const email = document.getElementById("recoveryEmail").value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+        return showMessage("recoveryMessage", "Введите корректный email.");
     }
-
-    const correctLevel = Number(user.level ?? 1);
-    const correctXP = Number(user.xp ?? 0);
-    const correctXD = Math.floor(correctXP / 100);
-
-    if (level !== correctLevel || xd !== correctXD || xp !== correctXP) {
-        return showMessage(
-            "recoveryMessage",
-            "Данные не совпадают. Проверьте информацию."
-        );
+    setBusy(recoveryForm, true);
+    const ok = () => showMessage("recoveryMessage",
+        "Если аккаунт с таким email существует, мы отправили письмо со ссылкой. Проверьте почту (и папку «Спам»).", true);
+    try {
+        await cloud.sendReset(email);
+        ok();
+    } catch (e) {
+        if (e && e.code === "auth/user-not-found") ok();   // не раскрываем, есть ли такой email
+        else showMessage("recoveryMessage", cloud.errorText(e, lang()));
     }
-
-    recoveryUser = user.username;
-
-    showForm("newPassword");
-});
-
-// Установка нового пароля
-newPasswordForm.addEventListener("submit", event => {
-    event.preventDefault();
-
-    const password = document.getElementById("newPassword").value;
-    const repeat = document.getElementById("repeatNewPassword").value;
-
-    if (password.length < 8) {
-        return showMessage(
-            "newPasswordMessage",
-            "Пароль должен содержать минимум 8 символов."
-        );
-    }
-
-    if (password !== repeat) {
-        return showMessage(
-            "newPasswordMessage",
-            "Пароли не совпадают."
-        );
-    }
-
-    const users = getUsers();
-    const user = users.find(item => item.username === recoveryUser);
-
-    if (!user) {
-        return showMessage(
-            "newPasswordMessage",
-            "Аккаунт не найден. Начните восстановление заново."
-        );
-    }
-
-    user.password = password;
-    saveUsers(users);
-
-    showMessage(
-        "newPasswordMessage",
-        "Пароль успешно изменён! Выполняется вход...",
-        true
-    );
-
-    localStorage.setItem(SESSION_KEY, JSON.stringify({
-        username: user.username
-    }));
-
-    setTimeout(() => {
-        window.location.href = "index.html";
-    }, 1000);
+    setBusy(recoveryForm, false);
 });
 
 // Возврат ко входу
@@ -324,18 +244,6 @@ backToLogin.addEventListener("click", () => {
 });
 
 showForm("login");
-
-// Username maydoni yonida 🔨 / 👑 belgisi
-(function () {
-    const input = document.getElementById("loginUsername");
-    const icon = document.createElement("span");
-    icon.style.cssText = "display:block;margin-top:6px;font-size:13px;color:#ffd66b";
-    input.after(icon);
-    input.addEventListener("input", () => {
-        const v = input.value.trim().toLowerCase();
-        icon.textContent = v === "admin" ? "🔨 Panel" : v === "stadmin" ? "👑 ST Panel" : "";
-    });
-})();
 
 // Parol maydonlariga 👁 tugmasi
 (function () {

@@ -62,7 +62,7 @@
     "💪 Yana urinib ko‘ring! 5 ta to‘g‘ri javob kerak.": "💪 Попробуйте ещё! Нужно 5 правильных ответов.",
     "🏆 Barakalla!": "🏆 Молодец!", "Barakalla, siz barcha darajalarni o‘tdingiz!": "Браво, вы прошли все уровни!",
     "Yangi darajalar har oyda chiqadi.": "Новые уровни выходят каждый месяц.", "O‘ynaganingiz uchun rahmat! ❤️": "Спасибо, что играете! ❤️",
-    "Qayta o‘ynash": "Играть снова", "🔓 Algebra ochildi!": "🔓 Алгебра открыта!", "🔓 Geometriya ochildi!": "🔓 Геометрия открыта!",
+    "Qayta o‘ynash": "Играть снова", "Qo‘llanma": "Обучение", "🔓 Algebra ochildi!": "🔓 Алгебра открыта!", "🔓 Geometriya ochildi!": "🔓 Геометрия открыта!",
     "Algebraga o‘tish": "Перейти к алгебре", "Geometriyaga o‘tish": "Перейти к геометрии",
     // Guruh nomlari
     "Qulflangan ": "Заблокировано"

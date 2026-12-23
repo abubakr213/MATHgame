@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка Math Games</title>
+<style>
+body{font:16px/1.5 Arial,sans-serif;background:#0b0919;color:#fff;padding:18px;max-width:640px;margin:0 auto}
+h1{font-size:22px} p{color:#cfc6ee}
+.row{padding:12px 14px;border-radius:12px;margin:10px 0;background:#17142b;border-left:5px solid #888;word-break:break-word}
+.ok{border-color:#35c98b}.bad{border-color:#ef5c70}.wait{border-color:#ffd66b}
+small{display:block;color:#aaa4c2;margin-top:6px;line-height:1.5}
+button{margin-top:10px;padding:13px 18px;border:0;border-radius:12px;background:#8b5cf6;color:#fff;font-size:16px;font-weight:700;width:100%}
+</style>
+</head>
+<body>
+<h1>🔧 Проверка подключения</h1>
+<p>Страница проверит Firebase и покажет, что именно не работает. Сделайте скриншот результата и пришлите мне.</p>
+<div id="out"></div>
+<button id="again">Проверить ещё раз</button>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const out = document.getElementById("out");
+function row(title) {
+  const d = document.createElement("div");
+  d.className = "row wait"; d.textContent = "⏳ " + title; out.append(d);
+  return (ok, detail) => {
+    d.className = "row " + (ok ? "ok" : "bad");
+    d.textContent = (ok ? "✅ " : "❌ ") + title;
+    if (detail) { const s = document.createElement("small"); s.textContent = detail; d.append(s); }
+  };
+}
+async function run() {
+  out.replaceChildren();
+  row("Сайт открыт с адреса")(true, location.origin + location.pathname);
+
+  let r = row("Библиотеки Firebase загрузились");
+  if (typeof firebase === "undefined" || !firebase.auth || !firebase.firestore) {
+    return r(false, "Скрипты gstatic.com не загрузились. Проверьте интернет и VPN, отключите блокировщик рекламы на этой странице.");
+  }
+  r(true);
+
+  r = row("Файл firebase-config.js найден");
+  const cfg = window.FIREBASE_CONFIG;
+  if (!cfg || !cfg.apiKey || !cfg.projectId) {
+    return r(false, "Файл firebase-config.js не загружен на сайт. Он должен лежать в той же папке, что и check.html.");
+  }
+  r(true, "Проект: " + cfg.projectId);
+  try { if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(cfg); } catch (e) {}
+
+  r = row("Authentication: вход по Email/Password включён");
+  try {
+    await firebase.auth().signInWithEmailAndPassword("probe-check@mathgames.app", "probe-check-123");
+    r(true, "Пробный вход неожиданно удался."); await firebase.auth().signOut();
+  } catch (e) {
+    const c = e.code || "";
+    if (["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password", "auth/invalid-login-credentials"].includes(c)) {
+      r(true, "Служба отвечает, способ входа включён.");
+    } else if (c === "auth/operation-not-allowed") {
+      r(false, "В Firebase: Authentication → Sign-in method → Email/Password → Enable → Save.");
+    } else if (c === "auth/api-key-not-valid" || c === "auth/invalid-api-key") {
+      r(false, "Неверный apiKey в firebase-config.js. Скопируйте firebaseConfig заново из Project settings.");
+    } else if (c === "auth/network-request-failed") {
+      r(false, "Нет связи с Firebase (интернет, VPN или блокировщик).");
+    } else if (c === "auth/unauthorized-domain") {
+      r(false, "Добавьте адрес сайта в Authentication → Settings → Authorized domains.");
+    } else {
+      r(false, "Код ошибки: " + c + " — " + (e.message || ""));
+    }
+  }
+
+  r = row("Firestore: база создана, правила пропускают чтение");
+  try {
+    await firebase.firestore().collection("usernames").doc("probe").get();
+    r(true, "Чтение работает.");
+  } catch (e) {
+    const c = e.code || "", m = e.message || "";
+    if (c === "permission-denied") {
+      r(false, "Правила не опубликованы или устарели. Firebase → Firestore Database → Rules → вставьте содержимое firestore.rules → Publish.");
+    } else if (c === "unavailable" || c === "failed-precondition" || /not.?found|does not exist/i.test(m)) {
+      r(false, "База не создана или нет связи. Firebase → Firestore Database → Create database.");
+    } else {
+      r(false, "Код: " + c + " — " + m);
+    }
+  }
+}
+document.getElementById("again").onclick = run;
+run();
+</script>
+</body>
+</html>

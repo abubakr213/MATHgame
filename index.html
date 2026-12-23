@@ -41,13 +41,13 @@
         </div>
 
         <nav>
-            <button class="nav-btn active" data-page="home">🏠 Bosh sahifa</button>
-            <button class="nav-btn" data-page="adventure">🗺️ Sarguzasht</button>
-            <button class="nav-btn" data-page="levels">🏆 Darajalar</button>
-            <button class="nav-btn" data-page="ranking">🥇 Reyting</button>
-            <button class="nav-btn" data-page="profile">👤 Profil</button>
-            <button class="nav-btn" data-page="stats">📊 Statistika</button>
-            <button class="nav-btn" data-page="shop">🛒 Do‘kon</button>
+            <button class="nav-btn active" data-page="home"><span class="ni">🏠</span><span class="nt">Bosh sahifa</span></button>
+            <button class="nav-btn" data-page="adventure"><span class="ni">🗺️</span><span class="nt">Sarguzasht</span></button>
+            <button class="nav-btn" data-page="levels"><span class="ni">🏆</span><span class="nt">Darajalar</span></button>
+            <button class="nav-btn" data-page="ranking"><span class="ni">🥇</span><span class="nt">Reyting</span></button>
+            <button class="nav-btn" data-page="profile"><span class="ni">👤</span><span class="nt">Profil</span></button>
+            <button class="nav-btn" data-page="stats"><span class="ni">📊</span><span class="nt">Statistika</span></button>
+            <button class="nav-btn" data-page="shop"><span class="ni">🛒</span><span class="nt">Do‘kon</span></button>
         </nav>
 
     </aside>
@@ -65,6 +65,11 @@
                 </div>
 
                 <div class="welcome-character">🧙‍♂️</div>
+            </div>
+
+            <div class="quick-links">
+                <button type="button" data-open="adventure"><span>🗺️</span> Sarguzasht</button>
+                <button type="button" data-open="stats"><span>📊</span> Statistika</button>
             </div>
 
             <div class="stats-grid">
@@ -357,7 +362,9 @@
                 <p>⚡ <b id="profileXD">0 XD</b></p>
             </div>
 
-            <div class="settings-grid">
+            <button type="button" class="secondary-btn" id="tourBtn">📘 Qo‘llanma</button>
+
+        <div class="settings-grid">
             <div class="settings-card">
                 <h2>👤 Ismni o‘zgartirish</h2>
                 <p class="sub">Xavfsizlik uchun hozirgi parolingizni kiriting.</p>
@@ -476,7 +483,7 @@
 <script src="firebase-config.js"></script>
 <script src="cloud.js"></script>
 <script src="cloud-boot.js"></script>
-<script type="module" src="app.js"></script>
+<script src="app.js"></script>
 
 </body>
 </html>

@@ -438,9 +438,9 @@ p {
 .settings-card input,
 .settings-card select,
 .promo-form input {
-    width: 50%;
-    padding: 11px;
-    border-radius: 5px;
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
     border: 1px solid #514477;
     background: #100e20;
     color: white;
@@ -1008,4 +1008,56 @@ body[data-color="green"] { --purple: #35b989; }
     .level-tab { flex: 0 0 auto; padding: 10px 12px; font-size: 13px; white-space: nowrap; }
 
     .final-sms { padding: 14px; font-size: 14px; }
+}
+
+/* ===== MENYU: ikonka tepada, yozuv pastda ===== */
+.nav-btn .ni { margin-right: 8px; }
+.quick-links { display: none; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 16px; }
+.quick-links button {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 14px 10px; border-radius: 14px; border: 1px solid #ffffff1f;
+    background: #17142b; color: #e6dcff; font-size: 15px; font-weight: 700; min-height: 52px; cursor: pointer;
+}
+#tourBtn { margin: 14px 0 0; }
+
+@media (max-width: 650px) {
+    body { padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+    .sidebar { padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+    .sidebar nav {
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 2px; overflow: visible;
+    }
+    .nav-btn {
+        flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 3px; min-height: 58px; padding: 6px 2px; font-size: 11px; line-height: 1.1;
+        text-align: center; border-radius: 12px; white-space: normal;
+    }
+    .nav-btn .ni { margin: 0; font-size: 22px; line-height: 1; }
+    .nav-btn .nt { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nav-btn[data-page="adventure"], .nav-btn[data-page="stats"] { display: none; }
+    .quick-links { display: grid; }
+}
+
+/* ===== QO'LLANMA (tutorial) ===== */
+.tour-hl { outline: 2px solid #ffd66b; outline-offset: 2px; animation: tourPulse 1.2s infinite; }
+@keyframes tourPulse { 0%, 100% { box-shadow: 0 0 0 0 #ffd66bb3; } 50% { box-shadow: 0 0 0 9px #ffd66b00; } }
+.tour-card {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px;
+    width: min(430px, calc(100vw - 24px)); box-sizing: border-box; z-index: 200;
+    padding: 18px; border-radius: 18px; background: #1b1633; border: 1px solid #8b5cf680;
+    box-shadow: 0 20px 60px #000b; color: #fff;
+}
+.tour-card h3 { margin: 6px 0 8px; font-size: 18px; }
+.tour-card p { margin: 0 0 14px; font-size: 14px; line-height: 1.55; color: #cfc6ee; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff33; }
+.tour-dots i.on { background: #ffd66b; width: 20px; border-radius: 6px; }
+.tour-actions { display: flex; gap: 8px; align-items: center; }
+.tour-actions button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; font-weight: 700; font-size: 14px; cursor: pointer; }
+.tour-skip { background: transparent; color: #aaa4c2; margin-right: auto; padding: 0 4px !important; }
+.tour-back { background: #2b2548; color: #e6dcff; }
+.tour-next { background: linear-gradient(120deg, #8b5cf6, #5b32c4); color: #fff; margin-left: auto; }
+@media (max-width: 650px) { .tour-card { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 650px) {
+    .level-tab { flex: 1 0 auto; padding: 10px 8px; font-size: 12.5px; }
 }
